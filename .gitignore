@@ -1,0 +1,21 @@
+# Secrets (never commit)
+.secrets.local
+.secret.local
+.env
+.env.*
+
+# IDE
+.idea/
+.vscode/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Model outputs (generated per run)
+**/model_output/*
+!**/model_output/.gitkeep
+
+# OS
+.DS_Store

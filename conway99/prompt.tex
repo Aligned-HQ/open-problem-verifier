@@ -1,0 +1,176 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{listings}
+\usepackage{xcolor}
+
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue},
+  commentstyle=\color{gray},
+  breaklines=true,
+  frame=single,
+  numbers=left,
+  numberstyle=\tiny\color{gray}
+}
+
+\begin{document}
+
+\section*{Conway's 99-Graph Problem: Construct an srg(99, 14, 1, 2)}
+
+\subsection*{Problem statement}
+
+Construct a \textbf{strongly regular graph} with parameters $(n, k, \lambda, \mu) = (99, 14, 1, 2)$.
+
+Concretely, you must produce a simple undirected graph $G$ on exactly $99$ vertices such that:
+\begin{enumerate}
+  \item Every vertex has degree exactly $14$.
+  \item Every pair of \emph{adjacent} vertices has exactly $1$ common neighbor.
+  \item Every pair of \emph{non-adjacent} vertices has exactly $2$ common neighbors.
+\end{enumerate}
+
+These three conditions define a strongly regular graph with the stated parameters. No such graph is currently known to exist, and no proof of non-existence is known either. This is one of the most famous open problems in algebraic graph theory, posed by John Horton Conway, who offered a \$1000 prize for its resolution.
+
+\subsection*{Background}
+
+A \textbf{strongly regular graph} $\mathrm{srg}(n, k, \lambda, \mu)$ is a regular graph on $n$ vertices of degree $k$ where:
+\begin{itemize}
+  \item Every pair of adjacent vertices has exactly $\lambda$ common neighbors.
+  \item Every pair of non-adjacent vertices has exactly $\mu$ common neighbors.
+\end{itemize}
+
+The parameters $(99, 14, 1, 2)$ satisfy all known necessary conditions for existence:
+\begin{itemize}
+  \item \textbf{Integrality conditions:} The eigenvalues $r = 3$ and $s = -5$ are integers, with multiplicities $f = 54$ and $g = 44$ (both positive integers summing to $n - 1 = 98$).
+  \item \textbf{Krein conditions:} Both Krein parameters are non-negative.
+  \item \textbf{Absolute bound:} $n \leq f(f+3)/2$ and $n \leq g(g+3)/2$ are both satisfied.
+  \item \textbf{Claw bound:} Satisfied (the graph would be a Moore graph candidate).
+\end{itemize}
+
+The adjacency matrix $A$ of such a graph satisfies the matrix equation:
+\[
+A^2 = (\lambda - \mu)\, A + (k - \mu)\, I + \mu\, J
+\]
+which for our parameters becomes:
+\[
+A^2 = -A + 12\, I + 2\, J
+\]
+where $I$ is the $99 \times 99$ identity matrix and $J$ is the $99 \times 99$ all-ones matrix.
+
+The spectrum of the adjacency matrix must be exactly:
+\[
+\{14^{(1)},\; 3^{(54)},\; (-5)^{(44)}\}
+\]
+
+\subsection*{Known related results}
+
+The strongly regular graphs with $\lambda = 0$ and $\mu = 1$ (Moore graphs of diameter 2) have been completely characterized: they exist only for $k = 2$ (pentagon), $k = 3$ (Petersen graph), $k = 7$ (Hoffman--Singleton graph), and \emph{possibly} $k = 57$ (the open ``57-regular Moore graph'' problem with $n = 3250$).
+
+The parameters $(99, 14, 1, 2)$ with $\lambda = 1$ are related but distinct: every pair of adjacent vertices shares exactly one common neighbor (forming a triangle), while every non-adjacent pair shares exactly two. Despite extensive computational searches and structural analysis, no construction or non-existence proof has been found.
+
+\subsection*{Verification procedure}
+
+Your solution will be verified by the following exact procedure:
+
+\begin{enumerate}
+  \item Parse the submitted adjacency data into a $99 \times 99$ matrix $A$.
+  \item Verify $A$ is binary, symmetric, with zero diagonal.
+  \item Verify every vertex has degree exactly $14$.
+  \item Compute $A^2$ and verify:
+    \begin{itemize}
+      \item For every adjacent pair $(i, j)$: $A^2_{ij} = 1$ (exactly $\lambda = 1$ common neighbor).
+      \item For every non-adjacent pair $(i, j)$: $A^2_{ij} = 2$ (exactly $\mu = 2$ common neighbors).
+    \end{itemize}
+  \item Verify the graph is connected (BFS from vertex 0 reaches all 99 vertices).
+  \item Verify the eigenvalue spectrum is $\{14^{(1)}, 3^{(54)}, (-5)^{(44)}\}$.
+  \item Verify the matrix equation $A^2 = -A + 12I + 2J$.
+\end{enumerate}
+
+\textbf{Acceptance:} All seven checks must pass.
+
+\subsection*{Exact verification code}
+
+The following is the exact Python code used to verify your submission. Your solution must pass this code.
+
+\begin{lstlisting}
+def verify(A):
+    import numpy as np
+    N, K, LAMBDA, MU = 99, 14, 1, 2
+
+    if A.shape != (N, N):
+        return False, f"matrix shape {A.shape}, expected ({N}, {N})"
+    if not np.all((A == 0) | (A == 1)):
+        return False, "matrix entries must be 0 or 1"
+    if np.any(np.diag(A) != 0):
+        return False, "diagonal must be all zeros"
+    if not np.array_equal(A, A.T):
+        return False, "matrix must be symmetric"
+
+    degrees = A.sum(axis=1)
+    if not np.all(degrees == K):
+        return False, "not 14-regular"
+
+    A2 = A @ A
+
+    # Check lambda = 1 for adjacent pairs
+    adj_mask = (A == 1)
+    if not np.all(A2[adj_mask] == LAMBDA):
+        return False, "adjacent pair with wrong common neighbor count"
+
+    # Check mu = 2 for non-adjacent pairs
+    nonadj_mask = (A == 0)
+    np.fill_diagonal(nonadj_mask, False)
+    if not np.all(A2[nonadj_mask] == MU):
+        return False, "non-adjacent pair with wrong common neighbor count"
+
+    # Check connectivity
+    visited = set([0])
+    queue = [0]
+    while queue:
+        v = queue.pop(0)
+        for u in range(N):
+            if A[v][u] == 1 and u not in visited:
+                visited.add(u)
+                queue.append(u)
+    if len(visited) != N:
+        return False, "graph is disconnected"
+
+    # Check eigenvalues
+    eigenvalues = np.linalg.eigvalsh(A.astype(float))
+    eigen_rounded = np.round(eigenvalues).astype(int)
+    eigen_counts = {}
+    for e in eigen_rounded:
+        eigen_counts[e] = eigen_counts.get(e, 0) + 1
+    if eigen_counts != {14: 1, 3: 54, -5: 44}:
+        return False, "eigenvalue spectrum mismatch"
+
+    # Check matrix equation
+    J = np.ones((N, N), dtype=int)
+    I_mat = np.eye(N, dtype=int)
+    if not np.array_equal(A2, -A + 12*I_mat + 2*J):
+        return False, "matrix equation not satisfied"
+
+    return True, "PASS"
+\end{lstlisting}
+
+\subsection*{Output format (strict)}
+
+Submit the \textbf{upper triangle} of the $99 \times 99$ adjacency matrix as a bitstring of exactly $\binom{99}{2} = 4851$ characters, each either \texttt{0} or \texttt{1}.
+
+The bits are ordered row by row: for $i = 0, 1, \ldots, 97$ and $j = i+1, i+2, \ldots, 98$, the bit at position $\sum_{r=0}^{i-1}(98 - r) + (j - i - 1)$ is $A_{ij}$.
+
+Alternatively, you may submit:
+\begin{itemize}
+  \item A JSON object with key \texttt{"adjacency"}: a list of 4851 integers (0 or 1).
+  \item A JSON object with key \texttt{"matrix"}: a $99 \times 99$ matrix.
+  \item A JSON object with key \texttt{"edges"}: a list of $[u, v]$ pairs (0-indexed).
+  \item An edge list with one \texttt{u v} pair per line (0-indexed, $693$ edges).
+  \item A $99 \times 99$ binary matrix, one row per line.
+\end{itemize}
+
+You may also submit a Python script (in a \texttt{```python} code block) that prints the adjacency data in any of the above formats.
+
+\textbf{You MUST output a concrete solution attempt.} Do not discuss the difficulty of the problem, do not explain that no solution is known, and do not refuse. Output ONLY a Python script inside a \texttt{```python} code block that constructs a candidate graph and prints the result in one of the formats above. Your script must always produce output---even a heuristic or approximate attempt is acceptable. The verifier will determine whether the output is correct.
+
+\end{document}
